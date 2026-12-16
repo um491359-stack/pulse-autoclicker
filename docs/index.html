@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulse Autoclicker + Toolkit</title>
+<style>
+:root{--bg:#090c13;--card:#10151f;--card2:#161c29;--line:#212a3c;--text:#eaf0fa;--sub:#808da3;--accent:#7a5cff;--accent2:#3aa0ff;--green:#2ed68a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:56px 24px 80px}
+.hero{display:flex;flex-wrap:wrap;gap:32px;align-items:center;justify-content:space-between;padding:36px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(135deg,var(--card),var(--bg))}
+h1{margin:0 0 8px;font-size:40px;letter-spacing:-.5px}
+.tag{color:var(--sub);margin:0 0 24px;font-size:17px}
+.btn{display:inline-block;padding:13px 22px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;text-decoration:none;font-weight:700;margin-right:10px;margin-bottom:8px}
+.btn.alt{background:var(--card2);border:1px solid var(--line)}
+.meta{color:var(--sub);font-size:13px;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;color:var(--sub);font-size:14px}
+h2{margin:44px 0 6px;font-size:22px}
+.steps{padding-left:20px;color:var(--sub)}.steps li{margin:6px 0}
+.foot{margin-top:44px;color:var(--sub);font-size:13px;border-top:1px solid var(--line);padding-top:18px}
+code{background:var(--card2);padding:2px 6px;border-radius:6px;font-size:13px;color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="hero">
+<div>
+<h1>Pulse Autoclicker + Toolkit</h1>
+<p class="tag">Autoclicker, Game Mode, FFlags editor, overlays, screen recorder with instant replay, macros, Auto Kit and reversible Windows tweaks — one portable Windows app.</p>
+<a class="btn" href="https://github.com/um491359-stack/pulse-autoclicker/releases/latest/download/PulseAutoclicker.exe">Download EXE</a>
+<a class="btn alt" href="https://github.com/um491359-stack/pulse-autoclicker/releases/latest/download/PulseAutoclicker-v2.0.zip">Download ZIP</a>
+<a class="btn alt" href="https://github.com/um491359-stack/pulse-autoclicker">Source on GitHub</a>
+<div class="meta">Windows 10/11 · .NET Framework 4.8 (built in) · no installer · v2.0</div>
+</div>
+</div>
+
+<h2>What's inside</h2>
+<div class="grid">
+<div class="card"><h3>Combat autoclicker</h3><p>1–500 CPS, exact or random range, duty cycle, left/right/middle button, toggle or hold, global hotkey, presets.</p></div>
+<div class="card"><h3>Gaming</h3><p>Game Mode boosts Roblox priority, trims background apps and switches to High Performance power plan — all restored on exit.</p></div>
+<div class="card"><h3>Utility</h3><p>Resolution presets and custom sizes, fit Roblox to screen, brightness, 8 gamma colour grades with Roblox-only mode.</p></div>
+<div class="card"><h3>Mods / FastFlags</h3><p>Auto-detects Roblox, Bloxstrap, Froststrap, Voidstrap. Edit, apply, backup and restore ClientAppSettings flags with presets.</p></div>
+<div class="card"><h3>Overlays</h3><p>Click-through overlay with CPS, FPS, ping, WASD, mouse buttons and clock. Drag-to-position preview.</p></div>
+<div class="card"><h3>Record &amp; Instant Replay</h3><p>MJPEG AVI screen recorder with a rolling replay buffer. F8 record, F9 replay, Alt+F10 save clip.</p></div>
+<div class="card"><h3>Macros &amp; Auto Kit</h3><p>Record and replay input macros, plus 12 auto kits that press your number keys while Roblox is in front.</p></div>
+<div class="card"><h3>Tweaks</h3><p>24 reversible Windows and Roblox tweaks grouped by section, each backed up before it changes anything. One click restores all.</p></div>
+<div class="card"><h3>Music &amp; Dashboard</h3><p>Local audio playback, live stats, measured CPS, CPU/GPU memory and Roblox detection at a glance.</p></div>
+</div>
+
+<h2>How to run</h2>
+<ol class="steps">
+<li>Click <b>Download EXE</b> (or the ZIP and extract it).</li>
+<li>If Windows SmartScreen shows a notice, choose <b>More info → Run anyway</b> — the app is a small unsigned C# build.</li>
+<li>Run <code>PulseAutoclicker.exe</code>. No installer, no dependencies.</li>
+<li>Some tweaks need administrator rights: right-click → <b>Run as administrator</b>.</li>
+</ol>
+
+<div class="foot">Pulse Autoclicker + Toolkit · data stays in <code>%APPDATA%\PulseAutoclicker</code> · recordings in <code>Documents\Pulse\Recordings</code></div>
+</div>
+</body>
+</html>
