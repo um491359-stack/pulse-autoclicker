@@ -1,5 +1,5 @@
 // language: C#, file: ModsPageLogic.cs, target: Windows 10/11 (.NET Framework 4.8, csc)
-// ModsPage partial: flag file actions.
+// v3 ModsPage partial: flag file actions across all Roblox ClientSettings locations.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -13,51 +13,44 @@ namespace Pulse
     {
         private void ReloadFlags()
         {
-            RobloxInstall ri = RobloxLocator.Selected;
-            if (ri == null) return;
             try
             {
-                if (File.Exists(ri.FFlagsPath))
+                if (targetFile.Length > 0 && File.Exists(targetFile))
                 {
-                    txtFlags.Text = File.ReadAllText(ri.FFlagsPath);
-                    lblStatus.Text = "Loaded existing ClientAppSettings.json (" + txtFlags.Text.Length + " chars)";
+                    txtFlags.Text = File.ReadAllText(targetFile, Encoding.UTF8);
+                    lblStatus.Text = "Loaded ClientAppSettings.json (" + txtFlags.Text.Length + " chars)";
+                    lblStatus.ForeColor = Palette.Sub;
                 }
-                else lblStatus.Text = "No ClientAppSettings.json yet — Apply will create it";
-                lblStatus.ForeColor = Palette.Sub;
+                else if (targetFile.Length > 0)
+                {
+                    lblStatus.Text = "No ClientAppSettings.json yet — Apply will create it";
+                    lblStatus.ForeColor = Palette.Sub;
+                }
             }
             catch (Exception ex) { lblStatus.Text = "read failed: " + ex.Message; lblStatus.ForeColor = Palette.Red; }
         }
 
-        private bool Validate(out Dictionary<string, object> parsed, out string error)
-        {
-            parsed = null; error = "";
-            try
-            {
-                System.Web.Script.Serialization.JavaScriptSerializer ser = new System.Web.Script.Serialization.JavaScriptSerializer();
-                parsed = ser.Deserialize<Dictionary<string, object>>(txtFlags.Text);
-                if (parsed == null) { error = "not a JSON object"; return false; }
-                return true;
-            }
-            catch (Exception ex) { error = ex.Message; return false; }
-        }
-
         private void ApplyFlags()
         {
-            if (RobloxLocator.Selected == null) { lblStatus.Text = "No Roblox install found"; lblStatus.ForeColor = Palette.Red; return; }
-            Dictionary<string, object> parsed; string err;
-            if (!Validate(out parsed, out err)) { lblStatus.Text = "Invalid JSON: " + err; lblStatus.ForeColor = Palette.Red; return; }
-            string res = RobloxLocator.WriteFFlags(RobloxLocator.Selected, txtFlags.Text);
-            lblStatus.Text = res.IndexOf("written", StringComparison.OrdinalIgnoreCase) >= 0
-                ? "Applied " + parsed.Count + " flag(s). Restart Roblox to load them. Original backed up."
-                : res;
-            lblStatus.ForeColor = lblStatus.Text.IndexOf("Applied") >= 0 ? Palette.Green : Palette.Red;
+            int written; string err;
+            RbxFlags.ApplyToAllRobloxFiles(txtFlags.Text, out written, out err);
+            if (written > 0)
+            {
+                lblStatus.Text = "Applied to " + written + " Roblox settings file(s). Restart Roblox to load them. Originals backed up.";
+                lblStatus.ForeColor = Palette.Green;
+            }
+            else
+            {
+                lblStatus.Text = err.Length > 0 ? "Apply failed: " + err : "No Roblox install found";
+                lblStatus.ForeColor = Palette.Red;
+            }
         }
 
         private void RestoreFlags()
         {
-            if (RobloxLocator.Selected == null) return;
-            lblStatus.Text = RobloxLocator.RestoreFFlags(RobloxLocator.Selected);
-            lblStatus.ForeColor = Palette.Green;
+            int restored;
+            lblStatus.Text = RbxFlags.RestoreAll(out restored);
+            lblStatus.ForeColor = restored > 0 ? Palette.Green : Palette.Sub;
             ReloadFlags();
         }
 

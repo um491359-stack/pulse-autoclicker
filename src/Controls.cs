@@ -1,5 +1,5 @@
 // language: C#, file: Controls.cs, target: Windows 10/11 (.NET Framework 4.8, csc)
-// Base controls: CardPanel, FlatButton, PulseSlider, PulseToggle, Segmented.
+// v3 base controls: gradient CardPanel + custom-painted FlatButton.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -7,11 +7,13 @@ using System.Windows.Forms;
 
 namespace Pulse
 {
-    public sealed class CardPanel : Panel
+    public class CardPanel : Panel
     {
-        public int Radius = 12;
+        public int Radius = 14;
         public Color Fill = Palette.Card;
         public Color Border = Palette.Line;
+        public bool Sheen = true;
+        public Color Edge = Color.Empty;
 
         public CardPanel()
         {
@@ -20,125 +22,14 @@ namespace Pulse
             BackColor = Palette.Card;
         }
 
-        protected override void OnPaint(PaintEventArgs e)
+        protected override void OnResize(EventArgs e)
         {
-            Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (GraphicsPath p = Draw.Round(new Rectangle(0, 0, Width - 1, Height - 1), Radius))
+            base.OnResize(e);
+            if (Width > 4 && Height > 4)
             {
-                using (SolidBrush b = new SolidBrush(Fill)) g.FillPath(b, p);
-                using (Pen pen = new Pen(Border)) g.DrawPath(pen, p);
+                using (GraphicsPath p = Draw.Round(new Rectangle(0, 0, Width - 1, Height - 1), Radius))
+                    Region = new Region(p);
             }
-        }
-    }
-
-    public sealed class FlatButton : Button
-    {
-        public FlatButton()
-        {
-            FlatStyle = FlatStyle.Flat;
-            FlatAppearance.BorderSize = 0;
-            SetStyle(ControlStyles.Selectable, false);
-            TabStop = false;
-            Cursor = Cursors.Hand;
-        }
-
-        public void Style(Color fill, Color fore, float size, bool bold)
-        {
-            BackColor = fill;
-            ForeColor = fore;
-            FlatAppearance.MouseOverBackColor = Draw.Lighten(fill, 14);
-            FlatAppearance.MouseDownBackColor = Draw.Lighten(fill, 26);
-            Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular);
-        }
-    }
-
-    public sealed class PulseSlider : Control
-    {
-        private double min = 1.0, max = 100.0, val = 10.0;
-        private bool drag;
-        public event EventHandler ValueChanged;
-        public Color Accent = Palette.Accent;
-
-        public double Min { get { return min; } set { min = value; Invalidate(); } }
-        public double Max { get { return max; } set { max = value; Invalidate(); } }
-
-        public double Value
-        {
-            get { return val; }
-            set
-            {
-                double v = Math.Max(min, Math.Min(max, value));
-                if (Math.Abs(v - val) > 0.0001)
-                {
-                    val = v;
-                    Invalidate();
-                    if (ValueChanged != null) ValueChanged(this, EventArgs.Empty);
-                }
-            }
-        }
-
-        public PulseSlider()
-        {
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
-                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Height = 28;
-            TabStop = false;
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            int cy = Height / 2;
-            int x0 = 8, x1 = Width - 8;
-            using (SolidBrush b = new SolidBrush(Palette.Dim)) g.FillRectangle(b, x0, cy - 3, x1 - x0, 6);
-            double t = (val - min) / (max - min);
-            t = Math.Max(0, Math.Min(1, t));
-            int x = x0 + (int)Math.Round((x1 - x0) * t);
-            using (SolidBrush b = new SolidBrush(Accent)) g.FillRectangle(b, x0, cy - 3, Math.Max(0, x - x0), 6);
-            using (SolidBrush b = new SolidBrush(Color.White)) g.FillEllipse(b, x - 7, cy - 7, 14, 14);
-            using (SolidBrush b = new SolidBrush(Accent)) g.FillEllipse(b, x - 4, cy - 4, 8, 8);
-        }
-
-        private void FromMouse(int mx)
-        {
-            int x0 = 8, x1 = Width - 8;
-            double t = (double)(mx - x0) / Math.Max(1, x1 - x0);
-            Value = min + Math.Max(0, Math.Min(1, t)) * (max - min);
-        }
-
-        protected override void OnMouseDown(MouseEventArgs e) { drag = true; FromMouse(e.X); base.OnMouseDown(e); }
-        protected override void OnMouseMove(MouseEventArgs e) { if (drag) FromMouse(e.X); base.OnMouseMove(e); }
-        protected override void OnMouseUp(MouseEventArgs e) { drag = false; base.OnMouseUp(e); }
-    }
-
-    public sealed class PulseToggle : Control
-    {
-        private bool on;
-        public event EventHandler Changed;
-
-        public bool On
-        {
-            get { return on; }
-            set
-            {
-                if (on != value)
-                {
-                    on = value;
-                    Invalidate();
-                    if (Changed != null) Changed(this, EventArgs.Empty);
-                }
-            }
-        }
-
-        public PulseToggle()
-        {
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
-                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            Size = new Size(42, 24);
-            Cursor = Cursors.Hand;
-            TabStop = false;
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -146,13 +37,149 @@ namespace Pulse
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
-            using (GraphicsPath p = Draw.Round(r, Height / 2))
-            using (SolidBrush b = new SolidBrush(on ? Palette.Accent : Palette.Dim)) g.FillPath(b, p);
-            int d = Height - 8;
-            int x = on ? Width - d - 4 : 4;
-            using (SolidBrush b = new SolidBrush(Color.White)) g.FillEllipse(b, x, 4, d, d);
+            using (GraphicsPath p = Draw.Round(r, Radius))
+            {
+                using (LinearGradientBrush b = new LinearGradientBrush(
+                    new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height)),
+                    Draw.Lighten(Fill, 7), Fill, 90f))
+                {
+                    g.FillPath(b, p);
+                }
+                if (Sheen && Height > Radius * 2 + 3)
+                {
+                    using (Pen sp = new Pen(Color.FromArgb(18, 255, 255, 255)))
+                        g.DrawLine(sp, Radius, 1, Width - Radius - 1, 1);
+                }
+                using (Pen pen = new Pen(Border))
+                    g.DrawPath(pen, p);
+                if (!Edge.IsEmpty)
+                {
+                    using (Pen ep = new Pen(Edge, 2f))
+                    {
+                        using (GraphicsPath clip = new GraphicsPath())
+                        {
+                            clip.AddArc(2, 1, Radius * 2 - 6, Radius * 2 - 6, 190, 70);
+                            g.DrawPath(ep, clip);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    public sealed class FlatButton : Button
+    {
+        private Color from = Palette.Card2;
+        private Color to = Palette.Card2;
+        private Color fore = Palette.Text;
+        private Color border = Color.Empty;
+        private bool grad;
+        private bool hover, down;
+        public int Radius = 8;
+
+        public FlatButton()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            TabStop = false;
+            Cursor = Cursors.Hand;
+            Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+            SetBounds(0, 0, 80, 30);
         }
 
-        protected override void OnMouseDown(MouseEventArgs e) { On = !On; base.OnMouseDown(e); }
+        public void Style(Color fill, Color foreColor, float size, bool bold)
+        {
+            from = fill;
+            to = Draw.Lighten(fill, 6);
+            fore = foreColor;
+            grad = false;
+            border = Color.FromArgb(22, 255, 255, 255);
+            Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular);
+            ApplyRegion();
+            Invalidate();
+        }
+
+        public void SetGradient(Color a, Color b, Color foreColor, float size, bool bold)
+        {
+            from = a; to = b; fore = foreColor; grad = true;
+            border = Color.Empty;
+            Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular);
+            ApplyRegion();
+            Invalidate();
+        }
+
+        public void UseAccent(Color foreColor, float size, bool bold)
+        {
+            SetGradient(Palette.Accent, Palette.Accent2, foreColor, size, bold);
+        }
+
+        private void ApplyRegion()
+        {
+            if (Width > 0 && Height > 0)
+            {
+                try
+                {
+                    using (GraphicsPath p = Draw.Round(new Rectangle(0, 0, Width, Height), Radius))
+                        Region = new Region(p);
+                }
+                catch { }
+            }
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            ApplyRegion();
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; down = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            Rectangle r = new Rectangle(0, 0, Width - 1, Height - 1);
+            int d = down ? -14 : hover ? 12 : 0;
+            Color c1 = Draw.Lighten(from, grad ? 0 : d);
+            Color c2 = Draw.Lighten(to, grad ? d / 2 : d + 2);
+            if (!grad && from == Palette.Side) { c1 = hover || down ? Palette.Card2 : Palette.Side; c2 = c1; }
+            if (!grad && down && c1 == Palette.Side) c1 = Palette.Card2;
+            using (GraphicsPath p = Draw.Round(r, Radius))
+            {
+                using (LinearGradientBrush b = new LinearGradientBrush(
+                    new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height)), c1, c2, 90f))
+                {
+                    g.FillPath(b, p);
+                }
+                if (!grad && hover)
+                {
+                    using (Pen hp = new Pen(Color.FromArgb(42, 255, 255, 255)))
+                        g.DrawPath(hp, p);
+                }
+                else if (!border.IsEmpty)
+                {
+                    using (Pen bp = new Pen(border))
+                        g.DrawPath(bp, p);
+                }
+                if (grad && hover)
+                {
+                    using (SolidBrush glow = new SolidBrush(Color.FromArgb(20, 255, 255, 255)))
+                        g.FillPath(glow, p);
+                }
+            }
+            TextFormatFlags flags = TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak |
+                                    TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+            if (TextAlign == ContentAlignment.MiddleLeft) flags |= TextFormatFlags.Left;
+            else if (TextAlign == ContentAlignment.MiddleRight) flags |= TextFormatFlags.Right;
+            else flags |= TextFormatFlags.HorizontalCenter;
+            Rectangle tr = new Rectangle(4, 1, Math.Max(1, Width - 8), Math.Max(1, Height - 2));
+            TextRenderer.DrawText(g, Text, Font, tr, Enabled ? fore : Palette.Faint, flags);
+        }
     }
 }

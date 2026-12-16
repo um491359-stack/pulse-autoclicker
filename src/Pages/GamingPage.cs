@@ -43,7 +43,7 @@ namespace Pulse
             btnPower.Style(Palette.Card2, Palette.Text, 11f, true);
             btnPower.FlatAppearance.BorderSize = 1;
             btnPower.FlatAppearance.BorderColor = Palette.Line;
-            Draw.RoundControl(btnPower, 90);
+            btnPower.Radius = 90;
             btnPower.Click += delegate { ToggleMode(); };
             mode.Controls.Add(btnPower);
 

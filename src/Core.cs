@@ -295,6 +295,7 @@ namespace Pulse
         public volatile bool Run;
         public volatile int Button;
         public volatile bool Randomize;
+        public volatile bool RobloxOnly = true;
 
         private readonly object cfg = new object();
         private double cpsMin = 12.0, cpsMax = 12.0, duty = 20.0;
@@ -341,20 +342,26 @@ namespace Pulse
             Native.timeBeginPeriod(1);
             Random rnd = new Random();
             Stopwatch sw = Stopwatch.StartNew();
+            bool held = false;
+            uint heldUp = Native.LEFTUP;
             try
             {
                 while (!stopping)
                 {
-                    if (!Run)
+                    int btnNow = Button;
+                    uint liveUp = btnNow == 1 ? Native.RIGHTUP : (btnNow == 2 ? Native.MIDDLEUP : Native.LEFTUP);
+                    bool gate = Run && (!RobloxOnly || Native.IsRobloxForeground());
+                    if (!gate)
                     {
-                        lock (sync) { stamps.Clear(); }
+                        if (held) { Native.Mouse(heldUp); held = false; }
+                        if (!Run) lock (sync) { stamps.Clear(); }
                         Thread.Sleep(3);
                         continue;
                     }
 
-                    int btn = Button;
+                    int btn = btnNow;
                     uint downFlag = btn == 1 ? Native.RIGHTDOWN : (btn == 2 ? Native.MIDDLEDOWN : Native.LEFTDOWN);
-                    uint upFlag = btn == 1 ? Native.RIGHTUP : (btn == 2 ? Native.MIDDLEUP : Native.LEFTUP);
+                    uint upFlag = liveUp;
 
                     double mn, mx, dutyPct;
                     Snapshot(out mn, out mx, out dutyPct);
@@ -375,7 +382,9 @@ namespace Pulse
                     if (upMs < 0.15) upMs = 0.15;
 
                     double start = sw.Elapsed.TotalMilliseconds;
+                    if (held) { Native.Mouse(heldUp); held = false; }
                     Native.Mouse(downFlag);
+                    held = true; heldUp = upFlag;
                     lock (sync)
                     {
                         clicks++;
@@ -385,14 +394,18 @@ namespace Pulse
 
                     if (!WaitUntil(sw, start + downMs))
                     {
-                        Native.Mouse(upFlag);
+                        Native.Mouse(upFlag); held = false;
                         continue;
                     }
-                    Native.Mouse(upFlag);
+                    Native.Mouse(upFlag); held = false;
                     WaitUntil(sw, start + period);
                 }
             }
-            finally { Native.timeEndPeriod(1); }
+            finally
+            {
+                if (held) { try { Native.Mouse(heldUp); } catch { } }
+                Native.timeEndPeriod(1);
+            }
         }
 
         private bool WaitUntil(Stopwatch sw, double targetMs)
@@ -816,6 +829,14 @@ namespace Pulse
             dm.Size = (short)Marshal.SizeOf(typeof(Native.DEVMODE));
             Native.EnumDisplaySettings(null, ENUM_CURRENT_SETTINGS, ref dm);
             return dm;
+        }
+
+        public static Mode Describe()
+        {
+            Mode m = new Mode();
+            try { Native.DEVMODE d = CurrentMode(); m.W = d.PelsWidth; m.H = d.PelsHeight; m.Hz = d.DisplayFrequency; }
+            catch { m.W = 1920; m.H = 1080; m.Hz = 60; }
+            return m;
         }
 
         public static int CurrentHz()

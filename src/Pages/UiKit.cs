@@ -1,5 +1,5 @@
 // language: C#, file: UiKit.cs, target: Windows 10/11 (.NET Framework 4.8, csc)
-// Segmented control + reusable row/card builders for the pages.
+// v3 UI kit: segmented control + reusable card/header builders.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -20,23 +20,19 @@ namespace Pulse
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Palette.Card2;
             Size = new Size(w, h);
-            int iw = (w - 2) / 2;
+            int iw = (w - 4) / 2;
             for (int i = 0; i < 2; i++)
             {
                 FlatButton btn = new FlatButton();
                 btn.Text = i == 0 ? a : b;
-                btn.SetBounds(1 + i * iw, 1, iw - (i == 0 ? 1 : 0), h - 2);
+                btn.SetBounds(2 + i * iw, 2, iw, h - 4);
                 btn.Style(Palette.Card2, Palette.Sub, 9f, true);
+                btn.Radius = 8;
                 int idx = i;
                 btn.Click += delegate { SetIndex(idx, true); };
                 Controls.Add(btn);
                 items[i] = btn;
             }
-            Draw.RoundControl(this, 8);
-            Paint += delegate(object s, PaintEventArgs e)
-            {
-                using (Pen p = new Pen(Palette.Line)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
-            };
             index = 0;
             RefreshStyles();
         }
@@ -54,9 +50,27 @@ namespace Pulse
         {
             for (int i = 0; i < 2; i++)
             {
-                if (i == index) items[i].Style(Palette.Accent, Color.White, 9f, true);
-                else items[i].Style(Palette.Card2, Palette.Sub, 9f, true);
+                if (i == index)
+                {
+                    items[i].UseAccent(Color.White, 9f, true);
+                }
+                else
+                {
+                    items[i].Style(Palette.Card2, Palette.Sub, 9f, true);
+                    items[i].Radius = 8;
+                }
                 items[i].Invalidate();
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (GraphicsPath p = Draw.Round(new Rectangle(0, 0, Width - 1, Height - 1), 10))
+            {
+                using (SolidBrush b = new SolidBrush(Palette.Card)) g.FillPath(b, p);
+                using (Pen pen = new Pen(Palette.Line)) g.DrawPath(pen, p);
             }
         }
     }
@@ -76,8 +90,19 @@ namespace Pulse
             FlatButton b = new FlatButton();
             b.Text = text;
             b.SetBounds(x, y, w, h);
-            b.Style(fill, fore, size, true);
-            Draw.RoundControl(b, 8);
+            if (fill == Palette.Accent)
+            {
+                b.SetGradient(Palette.Accent, Palette.Accent2, fore, size, true);
+            }
+            else if (fill == Palette.Red)
+            {
+                b.SetGradient(Color.FromArgb(230, 76, 104), Palette.Red, fore, size, true);
+            }
+            else
+            {
+                b.Style(fill, fore, size, true);
+            }
+            b.Radius = 9;
             parent.Controls.Add(b);
             return b;
         }
@@ -85,7 +110,7 @@ namespace Pulse
         public static PulseToggle Toggle(Control parent, int x, int y, bool on, EventHandler changed)
         {
             PulseToggle t = new PulseToggle();
-            t.SetBounds(x, y, 42, 24);
+            t.SetBounds(x, y, 44, 24);
             t.On = on;
             if (changed != null) t.Changed += changed;
             parent.Controls.Add(t);
@@ -94,16 +119,25 @@ namespace Pulse
 
         public static Label Section(Control parent, string text, int x, int y, int w)
         {
-            Label l = Draw.Label(text, x, y, w, 20, 8f, true, Palette.Sub);
+            Label l = Draw.Label(text.ToUpperInvariant(), x, y, w, 20, 7.5f, true, Palette.Faint);
             parent.Controls.Add(l);
             return l;
         }
 
         public static Label Header(Control parent, string title, string subtitle, int x, int y)
         {
-            Label l = Draw.Label(title, x, y, 600, 34, 18f, true, Palette.Text);
+            Panel bar = new Panel();
+            bar.SetBounds(x - 12, y + 7, 4, 24);
+            bar.BackColor = Palette.Accent;
+            bar.Paint += delegate(object s, PaintEventArgs e)
+            {
+                using (LinearGradientBrush b = new LinearGradientBrush(new Rectangle(0, 0, 4, 24), Palette.Accent, Palette.Accent2, 90f))
+                    e.Graphics.FillRectangle(b, 0, 0, 4, 24);
+            };
+            parent.Controls.Add(bar);
+            Label l = Draw.Label(title, x, y, 700, 38, 21f, true, Palette.Text);
             parent.Controls.Add(l);
-            Label sub = Draw.Label(subtitle, x, y + 32, 700, 18, 9f, false, Palette.Sub);
+            Label sub = Draw.Label(subtitle, x, y + 36, 760, 18, 9f, false, Palette.Sub);
             parent.Controls.Add(sub);
             return l;
         }
@@ -135,6 +169,8 @@ namespace Pulse
             Label l = Draw.LabelOn(text, x, y, 150, 26, 8.5f, true, fore, back);
             l.TextAlign = ContentAlignment.MiddleCenter;
             l.BackColor = back;
+            l.ForeColor = fore;
+            Draw.RoundControl(l, 13);
             parent.Controls.Add(l);
             return l;
         }

@@ -1,5 +1,5 @@
 ﻿// language: C#, file: CombatPageLower.cs, target: Windows 10/11 (.NET Framework 4.8, csc)
-// CombatPage partial: mouse button + activation cards.
+// v3 Combat partial: helpers, button/range/duty wiring, presets card.
 using System;
 using System.Drawing;
 using System.Windows.Forms;
@@ -8,122 +8,115 @@ namespace Pulse
 {
     public sealed partial class CombatPage
     {
-        private void AddOn(Control c, string text, int x, int y, float size, bool bold, Color fore)
-        {
-            Label l = Draw.Label(text, x, y, 360, (int)(size * 2.6f), size, bold, fore);
-            l.BackColor = c.BackColor;
-            c.Controls.Add(l);
-        }
-
         private Label AddOnR(Control c, string text, int x, int y, float size, bool bold, Color fore)
         {
-            Label l = Draw.Label(text, x, y, 360, (int)(size * 2.6f), size, bold, fore);
-            l.BackColor = c.BackColor;
+            Label l = Draw.LabelOn(text, x, y, 360, (int)(size * 2.6f), size, bold, fore, c.BackColor);
             c.Controls.Add(l);
             return l;
         }
 
-        private NumericUpDown Num(int x, int y, int w, int h, int lo, int hi, int val)
+        private void SetButton(int idx)
         {
-            NumericUpDown n = new NumericUpDown();
-            n.Minimum = lo; n.Maximum = hi; n.DecimalPlaces = 0; n.Value = val;
-            n.BackColor = Palette.Card2; n.ForeColor = Palette.Text;
-            n.BorderStyle = BorderStyle.FixedSingle;
-            n.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
-            n.SetBounds(x, y, w, h);
-            n.TextAlign = HorizontalAlignment.Center;
-            return n;
+            buttonSel = idx;
+            host.Click.Engine.Button = idx;
+            FlatButton[] arr = new FlatButton[] { btnLeft, btnRight, btnMiddle };
+            for (int i = 0; i < 3; i++)
+            {
+                if (i == idx) arr[i].SetGradient(Palette.Accent, Palette.Accent2, Color.White, 9f, true);
+                else arr[i].Style(Palette.Card2, Palette.Text, 9f, true);
+                arr[i].Radius = 9;
+                arr[i].Invalidate();
+            }
         }
 
-        private FlatButton MakeMouseBtn(Control parent, string text, int x, int y, int w, int h)
+        private void UpdateRange()
         {
-            FlatButton b = new FlatButton();
-            b.Text = text;
-            b.SetBounds(x, y, w, h);
-            b.Style(Palette.Card2, Palette.Text, 9f, true);
-            Draw.RoundControl(b, 8);
-            parent.Controls.Add(b);
-            return b;
+            double mn = (double)numMin.Value, mx = (double)numMax.Value;
+            host.Click.Engine.CpsMin = mn;
+            host.Click.Engine.CpsMax = mx;
+            rangeMode = true;
+            host.Click.Engine.Randomize = true;
+            host.Click.Engine.CpsMax = mx;
+            if (segMode.Index != 1) segMode.SetIndex(1, false);
+            hostExact.Visible = false;
+            hostRange.Visible = true;
+            lblSpeedVal.Text = mn.ToString("0") + "–" + mx.ToString("0");
+            UpdateDutyCaption();
         }
 
-        private void BuildRight()
+        private void SetRange(bool on)
         {
-            CardPanel mouse = Ui.Card(this, 472, 176, 448, 168);
-            AddOn(mouse, "Mouse button", 18, 12, 10f, true, Palette.Text);
-            AddOn(mouse, "which button the clicker presses", 18, 32, 8f, false, Palette.Sub);
-            btnLeft = MakeMouseBtn(mouse, "Left\nPrimary", 18, 62, 130, 78);
-            btnRight = MakeMouseBtn(mouse, "Right\nSecondary", 156, 62, 130, 78);
-            btnMiddle = MakeMouseBtn(mouse, "Middle\nWheel", 294, 62, 130, 78);
-            btnLeft.Click += delegate { SetButton(0); };
-            btnRight.Click += delegate { SetButton(1); };
-            btnMiddle.Click += delegate { SetButton(2); };
-
-            CardPanel act = Ui.Card(this, 472, 354, 448, 168);
-            AddOn(act, "Activation", 18, 12, 10f, true, Palette.Text);
-            AddOn(act, "how your hotkey starts and stops clicking", 18, 32, 8f, false, Palette.Sub);
-            segAct = new Segmented("Toggle", "Hold", 410, 32);
-            segAct.SetBounds(18, 56, 410, 32);
-            segAct.Changed += delegate
+            rangeMode = on;
+            hostExact.Visible = !on;
+            hostRange.Visible = on;
+            host.Click.Engine.Randomize = on;
+            if (on)
             {
-                host.Click.HoldMode = segAct.Index == 1;
-                host.Click.Engine.Run = false;
-                UpdateHint();
-            };
-            act.Controls.Add(segAct);
-            AddOn(act, "Hotkey", 18, 102, 8.5f, false, Palette.Sub);
-            btnHotkey = Ui.Button(act, "Mouse 5 â€” change", 110, 98, 320, 32, 9f, Palette.Card2, Palette.Text);
-            btnHotkey.Click += delegate
+                host.Click.Engine.CpsMin = (double)numMin.Value;
+                host.Click.Engine.CpsMax = (double)numMax.Value;
+                lblSpeedVal.Text = ((double)numMin.Value).ToString("0") + "–" + ((double)numMax.Value).ToString("0");
+                segMode.SetIndex(1, false);
+            }
+            else
             {
-                host.Click.Capturing = !host.Click.Capturing;
-                host.Click.JustCaptured = false;
-                btnHotkey.Text = host.Click.Capturing ? "press a key or mouse buttonâ€¦  (Esc cancels)" : host.Click.HotkeyName + " â€” change";
-            };
-            AddOn(act, "hotkey works in every app", 18, 138, 7.5f, false, Palette.Sub);
+                host.Click.Engine.CpsMin = cpsValue;
+                host.Click.Engine.CpsMax = cpsValue;
+                lblSpeedVal.Text = cpsValue >= 100 ? cpsValue.ToString("0") : cpsValue.ToString("0.##");
+                numExact.Value = (decimal)Math.Max(1, Math.Min(500, cpsValue));
+                segMode.SetIndex(0, false);
+            }
+            UpdateDutyCaption();
         }
 
-        private void BuildLower()
+        private void UpdateDutyCaption()
         {
-            CardPanel duty = Ui.Card(this, 20, 354, 440, 168);
-            AddOn(duty, "Click duty cycle", 18, 12, 10f, true, Palette.Text);
-            AddOn(duty, "how long each click holds the button down", 18, 32, 8f, false, Palette.Sub);
-            lblDutyVal = AddOnR(duty, "20.0%", 18, 48, 22f, true, Palette.Text);
-            sldDuty = new PulseSlider();
-            sldDuty.Min = 1; sldDuty.Max = 95; sldDuty.Value = 20; sldDuty.Accent = Palette.Accent2;
-            sldDuty.SetBounds(18, 96, 404, 28);
-            sldDuty.ValueChanged += delegate
-            {
-                dutyValue = Math.Round(sldDuty.Value, 1);
-                host.Click.Engine.Duty = dutyValue;
-                lblDutyVal.Text = dutyValue.ToString("0.0") + "%";
-                UpdateDutyCaption();
-            };
-            duty.Controls.Add(sldDuty);
-            lblDutyCap = AddOnR(duty, "down 16.7 ms Â· up 66.7 ms", 18, 138, 8f, false, Palette.Sub);
+            double cps = rangeMode ? (double)numMax.Value : cpsValue;
+            if (cps < 0.5) cps = 0.5;
+            double period = 1000.0 / cps;
+            double down = period * dutyValue / 100.0;
+            lblDutyCap.Text = "down " + down.ToString("0.0") + " ms  ·  up " + (period - down).ToString("0.0") + " ms";
+            lblDutyCap.ForeColor = down < 2.0 && cps > 40 ? Palette.Orange : Palette.Sub;
+            if (lblHint != null) lblHint.Text = host.Click.HotkeyName + " · " + (host.Click.HoldMode ? "Hold" : "Toggle");
+        }
 
-            // presets
-            CardPanel pre = Ui.Card(this, 20, 532, 900, 150);
-            AddOn(pre, "Presets", 18, 10, 10f, true, Palette.Text);
-            AddOn(pre, "Save and load clicker setups. Stored in %APPDATA%\\PulseAutoclicker\\presets.txt", 18, 30, 8f, false, Palette.Sub);
+        private void UpdateHint()
+        {
+            lblHint.Text = host.Click.HotkeyName + " · " + (host.Click.HoldMode ? "Hold" : "Toggle");
+            btnHotkey.Text = host.Click.HotkeyName + " — change";
+        }
+
+        private void BuildPresets()
+        {
+            CardPanel pre = Ui.Card(this, 20, 616, 900, 150);
+            Label pt = Draw.LabelOn("Presets", 20, 12, 200, 22, 11f, true, Palette.Text, Palette.Card);
+            pre.Controls.Add(pt);
+            Label pd = Draw.LabelOn("Save your clicker setups — stored locally in presets.txt", 90, 15, 460, 18, 8f, false, Palette.Faint, Palette.Card);
+            pre.Controls.Add(pd);
+
             cbPresets = new ComboBox();
             cbPresets.DropDownStyle = ComboBoxStyle.DropDownList;
             cbPresets.FlatStyle = FlatStyle.Flat;
             cbPresets.BackColor = Palette.Card2;
             cbPresets.ForeColor = Palette.Text;
             cbPresets.Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
-            cbPresets.SetBounds(18, 60, 420, 30);
+            cbPresets.SetBounds(20, 52, 300, 30);
             pre.Controls.Add(cbPresets);
+
+            Ui.Button(pre, "Load", 332, 50, 86, 32, 9f, Palette.Accent, Color.White).Click += delegate { LoadPreset(); };
+            Ui.Button(pre, "Delete", 424, 50, 86, 32, 9f, Palette.Card2, Palette.Red).Click += delegate { DeletePreset(); };
+
             txtName = new TextBox();
             txtName.BackColor = Palette.Card2;
             txtName.ForeColor = Palette.Text;
             txtName.BorderStyle = BorderStyle.FixedSingle;
             txtName.Font = new Font("Segoe UI", 9.5f, FontStyle.Regular);
-            txtName.SetBounds(448, 60, 240, 30);
+            txtName.SetBounds(540, 52, 220, 30);
             pre.Controls.Add(txtName);
-            AddOn(pre, "Name this setup (e.g. PvP 18 cps)", 448, 96, 7.5f, false, Palette.Sub);
-
-            Ui.Button(pre, "Save", 700, 58, 60, 32, 9f, Palette.Accent, Color.White).Click += delegate { SavePreset(); };
-            Ui.Button(pre, "Load", 766, 58, 60, 32, 9f, Palette.Card2, Palette.Text).Click += delegate { LoadPreset(); };
-            Ui.Button(pre, "Delete", 832, 58, 60, 32, 9f, Palette.Card2, Palette.Red).Click += delegate { DeletePreset(); };
+            Ui.Button(pre, "Save preset", 770, 50, 110, 32, 9f, Palette.Card2, Palette.Text).Click += delegate { SavePreset(); };
+            Label pn = Draw.LabelOn("Leave the name blank to overwrite the selected preset.", 540, 90, 340, 16, 7.5f, false, Palette.Faint, Palette.Card);
+            pre.Controls.Add(pn);
+            Label pr = Draw.LabelOn("Presets keep: speed mode, CPS, range limits, duty, mouse button, activation, hotkey.", 20, 94, 500, 16, 7.5f, false, Palette.Faint, Palette.Card);
+            pre.Controls.Add(pr);
         }
     }
 }

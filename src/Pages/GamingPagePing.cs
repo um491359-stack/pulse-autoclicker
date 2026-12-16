@@ -103,7 +103,7 @@ namespace Pulse
                     btnPower.FlatAppearance.BorderSize = 1;
                     btnPower.FlatAppearance.BorderColor = Palette.Line;
                 }
-                Draw.RoundControl(btnPower, 90);
+                btnPower.Radius = 90;
             }
             bool rbx = System.Diagnostics.Process.GetProcessesByName("RobloxPlayerBeta").Length > 0;
             lblMode.Text = rbx ? "running" : "not running";

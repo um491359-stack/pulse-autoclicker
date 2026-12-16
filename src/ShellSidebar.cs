@@ -1,124 +1,196 @@
 // language: C#, file: ShellSidebar.cs, target: Windows 10/11 (.NET Framework 4.8, csc)
-// MainForm partial: sidebar build + page switching.
+// v3 MainForm partial: sidebar (logo panel, vector-nav, status footer) + page switching.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace Pulse
 {
+    public sealed class BrandPanel : Control
+    {
+        public BrandPanel()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Palette.Side;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Palette.Side);
+            // logo: rounded gradient square with a pulse/heartbeat stroke
+            Rectangle lr = new Rectangle(18, 18, 34, 34);
+            using (GraphicsPath lp = Draw.Round(lr, 11))
+            {
+                using (LinearGradientBrush b = Palette.AccentBrush(lr, 45f)) g.FillPath(b, lp);
+                using (Pen hp = new Pen(Color.FromArgb(40, 255, 255, 255), 1f)) g.DrawPath(hp, lp);
+            }
+            using (Pen p = new Pen(Color.White, 2.1f))
+            {
+                p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
+                g.DrawLines(p, new PointF[]
+                {
+                    new PointF(24, 36), new PointF(29, 36), new PointF(32, 27),
+                    new PointF(36, 43), new PointF(39, 32), new PointF(42, 36), new PointF(46, 36)
+                });
+            }
+            using (Font f = new Font("Segoe UI", 14.5f, FontStyle.Bold))
+                g.DrawString("Pulse", f, new SolidBrush(Palette.Text), 60, 16);
+            using (Font f2 = new Font("Segoe UI", 6.6f, FontStyle.Bold))
+            {
+                using (SolidBrush sb = new SolidBrush(Palette.Sub))
+                    g.DrawString("AUTOCLICKER + TOOLKIT", f2, sb, 61, 41);
+            }
+        }
+    }
+
     public sealed partial class MainForm
     {
         public static readonly string[][] NavItems = new string[][]
         {
-            new string[] { "dashboard", "Dashboard" }, new string[] { "combat", "Combat" },
-            new string[] { "gaming", "Gaming" }, new string[] { "utility", "Utility" },
-            new string[] { "mods", "Mods" }, new string[] { "overlays", "Overlays" },
-            new string[] { "record", "Record" }, new string[] { "music", "Music" },
-            new string[] { "macros", "Macros" }, new string[] { "tweaks", "Tweaks" },
-            new string[] { "settings", "Settings" },
+            new string[] { "dashboard", "Dashboard", "dashboard" },
+            new string[] { "combat", "Combat", "combat" },
+            new string[] { "gaming", "Gaming", "gaming" },
+            new string[] { "utility", "Utility", "utility" },
+            new string[] { "mods", "Mods", "mods" },
+            new string[] { "overlays", "Overlays", "overlays" },
+            new string[] { "record", "Record", "record" },
+            new string[] { "music", "Music", "music" },
+            new string[] { "macros", "Macros", "macros" },
+            new string[] { "tweaks", "Tweaks", "tweaks" },
+            new string[] { "settings", "Settings", "settings" },
         };
+
+        private readonly Dictionary<string, NavButton> nav = new Dictionary<string, NavButton>();
+        private Panel navHost, footPanel;
+        private Label lblFootPulse;
+
+        [DllImport("user32.dll")]
+        private static extern int SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
 
         private void BuildSidebar()
         {
-            Panel side = new Panel();
-            side.SetBounds(0, 0, 200, 748);
-            side.BackColor = Palette.Side;
             side.Paint += delegate(object s, PaintEventArgs e)
             {
-                using (Pen p = new Pen(Palette.Line)) e.Graphics.DrawLine(p, 199, 0, 199, 748);
+                using (Pen p = new Pen(Palette.Line)) e.Graphics.DrawLine(p, side.Width - 1, 0, side.Width - 1, side.Height);
             };
-            Controls.Add(side);
 
-            Panel logo = new Panel();
-            logo.SetBounds(16, 14, 26, 26);
-            logo.BackColor = Palette.Side;
-            logo.Paint += delegate(object s, PaintEventArgs e)
-            {
-                Graphics g = e.Graphics;
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using (SolidBrush b = new SolidBrush(Palette.Accent)) g.FillEllipse(b, 0, 0, 25, 25);
-                using (SolidBrush w = new SolidBrush(Color.White))
-                using (Font f = new Font("Segoe UI", 10f, FontStyle.Bold))
-                {
-                    StringFormat sf = new StringFormat();
-                    sf.Alignment = StringAlignment.Center;
-                    sf.LineAlignment = StringAlignment.Center;
-                    g.DrawString("P", f, w, new RectangleF(0, 0, 26, 26), sf);
-                }
-            };
-            side.Controls.Add(logo);
-            side.Controls.Add(Draw.LabelOn("Pulse", 50, 12, 120, 20, 11f, true, Palette.Text, Palette.Side));
-            side.Controls.Add(Draw.LabelOn("AUTOCLICKER + TOOLKIT", 50, 29, 150, 14, 6.5f, true, Palette.Sub, Palette.Side));
+            brand = new BrandPanel();
+            brand.SetBounds(0, 0, SideW, 72);
+            side.Controls.Add(brand);
 
-            int y = 56;
+            navHost = new Panel();
+            navHost.BackColor = Palette.Side;
+            navHost.SetBounds(0, 74, SideW, 490);
+            side.Controls.Add(navHost);
+
+            int y = 6;
             for (int i = 0; i < NavItems.Length; i++)
             {
-                string id = NavItems[i][0], label = NavItems[i][1];
-                FlatButton b = new FlatButton();
-                b.Text = "   " + label;
-                b.TextAlign = ContentAlignment.MiddleLeft;
-                b.SetBounds(10, y, 180, 36);
-                b.Style(Palette.Side, Palette.Sub, 9.5f, false);
-                b.FlatAppearance.MouseOverBackColor = Palette.Card2;
-                b.FlatAppearance.MouseDownBackColor = Palette.Card2;
-                Draw.RoundControl(b, 8);
+                string id = NavItems[i][0], label = NavItems[i][1], icon = NavItems[i][2];
+                NavButton b = new NavButton(icon, label);
+                b.SetBounds(14, y, SideW - 28, 38);
                 string pid = id;
                 b.Click += delegate { ShowPage(pid); };
-                side.Controls.Add(b);
+                navHost.Controls.Add(b);
                 nav[id] = b;
-                y += 39;
+                y += 41;
             }
 
-            lblSideState = Draw.LabelOn("IDLE", 16, 700, 80, 18, 8.5f, true, Palette.Sub, Palette.Side);
-            side.Controls.Add(lblSideState);
-            lblSideClicks = Draw.LabelOn("0 clicks", 16, 718, 160, 16, 8f, false, Palette.Sub, Palette.Side);
-            side.Controls.Add(lblSideClicks);
-            Panel dot = new Panel();
-            dot.SetBounds(170, 706, 10, 10);
-            dot.BackColor = Palette.Green;
-            Draw.RoundControl(dot, 5);
-            side.Controls.Add(dot);
+            // divider above settings
+            Panel sep = new Panel();
+            sep.BackColor = Palette.Line;
+            sep.SetBounds(22, 74 + 9 * 41 + 4, SideW - 44, 1);
+            side.Controls.Add(sep);
+
+            footPanel = new Panel();
+            footPanel.BackColor = Palette.Side;
+            Panel fpCard = new Panel();
+            fpCard.SetBounds(12, 8, SideW - 24, 62);
+            fpCard.BackColor = Palette.Card;
+            Draw.RoundControl(fpCard, 12);
+            fpCard.Paint += delegate(object s, PaintEventArgs e)
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (GraphicsPath p = Draw.Round(new Rectangle(0, 0, fpCard.Width - 1, fpCard.Height - 1), 12))
+                {
+                    using (Pen pen = new Pen(Palette.Line)) e.Graphics.DrawPath(pen, p);
+                }
+                using (SolidBrush b = new SolidBrush(Palette.Green)) e.Graphics.FillEllipse(b, 13, 18, 8, 8);
+            };
+            szDot = new Label();
+            footPanel.Controls.Add(fpCard);
+            lblSideState = Draw.LabelOn("IDLE", 28, 12, SideW - 70, 18, 8.5f, true, Palette.Green, Palette.Card);
+            lblSideState.BackColor = Palette.Card;
+            fpCard.Controls.Add(lblSideState);
+            lblSideClicks = Draw.LabelOn("0 clicks  ·  0.0 cps", 13, 34, SideW - 54, 16, 7.6f, false, Palette.Sub, Palette.Card);
+            lblSideClicks.BackColor = Palette.Card;
+            fpCard.Controls.Add(lblSideClicks);
+            side.Controls.Add(footPanel);
+
+            lblFootPulse = Draw.Label("v3.0  ·  Roblox-ready", 20, 0, 180, 18, 7f, false, Palette.Faint);
+            lblFootPulse.BackColor = Palette.Side;
+            side.Controls.Add(lblFootPulse);
         }
 
-        public void AddPage(string id, UserControl page)
+        private Label szDot;
+
+        private void LayoutSidebar(int h)
         {
-            page.Dock = DockStyle.None;
-            page.SetBounds(0, 0, content.Width, content.Height);
-            page.BackColor = Palette.Bg;
+            if (side == null) return;
+            int fh = 116;
+            footPanel.SetBounds(0, Math.Max(560, h - fh), SideW, 88);
+            lblFootPulse.SetBounds(20, Math.Max(560, h - fh) + 90, SideW - 10, 18);
+        }
+
+        private void BuildFooter() { }
+
+        private void DragWindow()
+        {
+            try
+            {
+                ReleaseCapture();
+                SendMessage(Handle, 0xA1, (IntPtr)0x2, IntPtr.Zero);
+            }
+            catch { }
+        }
+
+        public UserControl AddPage(string id, UserControl page)
+        {
             page.Visible = false;
+            page.Dock = DockStyle.None;
             content.Controls.Add(page);
             pages[id] = page;
+            return page;
+        }
+
+        private void FitPage(UserControl target)
+        {
+            int w = Math.Max(940, content.ClientSize.Width - (content.VerticalScroll.Visible ? SystemInformation.VerticalScrollBarWidth : 0));
+            target.Bounds = new Rectangle(0, 0, w, target.Height);
         }
 
         public void ShowPage(string id)
         {
-            if (!pages.ContainsKey(id))
+            UserControl target;
+            if (!pages.TryGetValue(id, out target))
             {
-                UserControl made = PagesFactory.Create(this, id);
-                if (made == null) return;
-                AddPage(id, made);
+                target = PagesFactory.Create(this, id);
+                if (target == null) return;
+                AddPage(id, target);
             }
-            foreach (KeyValuePair<string, UserControl> kv in pages) kv.Value.Visible = kv.Key == id;
             ActivePage = id;
-            foreach (KeyValuePair<string, FlatButton> kv in nav)
-            {
-                bool on = kv.Key == id;
-                if (on) kv.Value.Style(Palette.Card2, Palette.Text, 9.5f, true);
-                else kv.Value.Style(Palette.Side, Palette.Sub, 9.5f, false);
-                kv.Value.FlatAppearance.MouseOverBackColor = Palette.Card2;
-                kv.Value.FlatAppearance.MouseDownBackColor = Palette.Card2;
-            }
-            pages[id].BringToFront();
-        }
-
-        private void DragWindow(object sender, MouseEventArgs e)
-        {
-            if (e.Button == MouseButtons.Left)
-            {
-                Native.ReleaseCapture();
-                Native.SendMessage(Handle, Native.WM_NCLBUTTONDOWN, Native.HT_CAPTION, 0);
-            }
+            foreach (KeyValuePair<string, UserControl> kv in pages) kv.Value.Visible = kv.Key == id;
+            FitPage(target);
+            content.AutoScrollPosition = new Point(0, 0);
+            target.Invalidate(true);
+            foreach (KeyValuePair<string, NavButton> kv in nav) kv.Value.SetActive(kv.Key == id);
         }
     }
 }

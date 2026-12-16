@@ -61,7 +61,7 @@ namespace Pulse
             Ui.Button(c, "Open recordings", 660, 280, 150, 34, 9f, Palette.Card2, Palette.Text).Click += delegate { AppPaths.Ensure(); Shell.Open(AppPaths.Recordings); };
 
             CardPanel about = Ui.Card(this, 20, 440, 900, 160);
-            Label at = Draw.LabelOn("Pulse Autoclicker + Toolkit  ·  v1.0", 18, 14, 500, 24, 11f, true, Palette.Text, Palette.Card);
+            Label at = Draw.LabelOn("Pulse Autoclicker + Toolkit  ·  v3.0 Aurora", 18, 14, 500, 24, 11f, true, Palette.Text, Palette.Card);
             about.Controls.Add(at);
             Label ad = Draw.LabelOn("Merged from Lyre and 5ol feature sets: autoclicker with duty cycle and range, Game Mode, resolution tools, gamma colour grades, FFlags editor, layered overlays, screen recorder with instant replay, macro recorder, Auto Kit, and reversible Windows tweaks.\n\nSingle-file C# WinForms build, .NET Framework 4.8, no installer. All settings stay on this PC.", 18, 46, 860, 100, 8.5f, false, Palette.Sub, Palette.Card);
             about.Controls.Add(ad);

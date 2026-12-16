@@ -1,4 +1,4 @@
-# Pulse Autoclicker + Toolkit (v2.0)
+# Pulse Autoclicker + Toolkit (v3.0 Aurora)
 
 Single-file Windows app merging the Lyre and 5ol feature sets. No installer, no dependencies beyond .NET Framework 4.8 (included in Windows 10/11).
 
@@ -7,7 +7,7 @@ Single-file Windows app merging the Lyre and 5ol feature sets. No installer, no 
 
 ## Pages
 - **Dashboard** — live status, measured CPS, uptime, Roblox detection, CPU/mem/GPU stats, jump buttons.
-- **Combat** — autoclicker: 1–500 CPS exact or random range, duty cycle (hold time), left/right/middle button, toggle or hold mode, global hotkey capture, save/load/delete presets.
+- **Combat** — autoclicker: 1–500 CPS exact or random range, duty cycle (hold time), left/right/middle button, toggle or hold mode, global hotkey capture, save/load/delete presets, and **Roblox-only mode** (clicks pause automatically when Roblox is not the foreground window). Hold is always released cleanly on stop/alt-tab.
 - **Gaming** — Game Mode (Roblox high priority, background trim, High Performance power plan, restore on disable), ping burst test, PC stats.
 - **Utility** — resolution presets + custom W/H, apply/restore/fit Roblox, brightness slider, 8 gamma colour grades (Vivid, Clarity, Cinematic, Sunset, Arctic, Retro, Noir, Dream) with Roblox-only option.
 - **Mods** — Roblox FastFlags editor: auto-detects Roblox/Froststrap/Bloxstrap/Voidstrap install, read/apply/restore `ClientAppSettings.json`, 4 presets, import/export.
@@ -23,3 +23,9 @@ Single-file Windows app merging the Lyre and 5ol feature sets. No installer, no 
 - Admin-only switches are marked; a few tweaks need Pulse launched as administrator.
 - Closing the window restores temporary changes: resolution, gamma, power plan, process priority.
 - Built with csc from .NET Framework 4.8, C# 5, `/target:winexe` (AnyCPU).
+
+## v3.0 Aurora
+- New vector-icon sidebar, gradient cards, animated toggles, gradient sliders and pill meters.
+- Borderless resizable window with rounded corners, custom caption buttons, drag anywhere on the top bar.
+- Fixed the clicker worker start on launch; added Roblox-foreground gating and guaranteed button release on stop.
+- Smarter Roblox FFlags discovery across every install family and location.
